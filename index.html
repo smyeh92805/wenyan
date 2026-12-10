@@ -374,29 +374,22 @@ let view={page:"home",id:null,step:1,answers:{},graded:null,hide:false};
 const curUnit=()=>view.pseudo||UNITS.find(u=>u.id===view.id);
 
 function loginView(){
-  const L=[...users.list].sort((a,b)=>(b.last||0)-(a.last||0));
-  return `<section class="card login"><h2>誰在讀書？</h2>
-  <p class="hint">請用自己的中文姓名登入。每個人的作答紀錄分開保存，同一台裝置可以給好幾位同學輪流使用。</p>
-  ${L.length?`<div class="sub">這台裝置上的同學（點名字登入）</div><div class="names" id="names">${L.map(u=>{const d=u.last?new Date(u.last):null;
-    return `<span class="nm${u.name===users.last?" last":""}"><button type="button" class="go" data-n="${esc(u.name)}" title="${d?"上次使用："+(d.getMonth()+1)+"/"+d.getDate():""}">${esc(u.name)}</button><button type="button" class="x" data-x="${esc(u.name)}" aria-label="刪除${esc(u.name)}的帳號">✕</button></span>`}).join("")}</div>`:""}
-  <div class="sub">${L.length?"第一次使用？":"第一次使用，請輸入姓名"}</div>
-  <form class="row" id="newForm"><input id="newName" maxlength="20" autocomplete="off" placeholder="例如：王小明" aria-label="中文姓名"><button class="btn" type="submit">登入</button></form>
+  const cloud=hasSheet()&&!/claude/.test(location.hostname);
+  return `<section class="card login"><h2>登入</h2>
+  <p class="hint">請輸入你的<b>中文全名</b>當作帳號${cloud?"。換電腦或手機時，用同一個全名登入，學習紀錄會自動接續":"。每個人的作答紀錄分開保存"}。</p>
+  <form id="newForm"><label class="sub" for="newName">帳號（中文全名）</label>
+  <div class="row"><input id="newName" maxlength="20" autocomplete="off" placeholder="例如：王小明"><button class="btn" type="submit">登入</button></div></form>
   <div class="err" id="loginErr"></div>
-  <p class="hint" style="margin-top:14px">名字打錯了？按名字旁邊的 ✕ 兩次可以刪除那個帳號（連同它的紀錄）。用完記得按右上角「換人／登出」。</p></section>`}
+  <p class="hint" style="margin-top:14px">名字要打完整、和上次一樣，才會接到自己的紀錄。用完記得按右上角「換人／登出」。</p></section>`}
 function mountLogin(){
   const f=document.getElementById("newForm"),inp=document.getElementById("newName"),err=document.getElementById("loginErr");
   f.onsubmit=e=>{e.preventDefault();const n=cleanName(inp.value);
-    if(!n){err.textContent="請輸入姓名。";return}
-    if(!NAME_RE.test(n)){err.textContent="請用中文姓名登入（原住民族姓名可用「．」分隔）。";return}
+    if(!n){err.textContent="請輸入你的中文全名。";return}
+    if(!NAME_RE.test(n)){err.textContent="帳號請用中文全名（原住民族姓名可用「．」分隔）。";return}
     const len=n.replace(/．/g,"").length;
-    if(len<2||len>12){err.textContent="姓名請輸入 2 到 12 個字。";return}
+    if(len<2||len>12){err.textContent="請輸入完整的中文全名（2 到 12 個字）。";return}
     login(n)};
-  const box=document.getElementById("names");
-  if(box)box.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.n){login(b.dataset.n);return}
-    const n=b.dataset.x;if(!b.classList.contains("sure")){box.querySelectorAll(".x.sure").forEach(x=>{x.classList.remove("sure");x.textContent="✕"});b.classList.add("sure");b.textContent="再按一次刪除";return}
-    users.list=users.list.filter(x=>x.name!==n);if(users.last===n)users.last="";saveUsers();LS.del(ukey(n));toast("已刪除「"+n+"」");render()};
-  setTimeout(()=>inp.focus(),50)}
+  setTimeout(()=>{inp.focus();inp.select()},50)}
 function render(){const app=document.getElementById("app");if(!me){app.innerHTML=loginView();mountLogin();return}app.innerHTML=view.page==="home"?homeView():view.page==="chat"?chatView():view.page==="go"?journeyView(view.id):view.page==="paper"?paperView():unitView();if(view.page==="unit")afterUnit();if(view.page==="chat")mountChat(CHATS.find(c=>c.id===view.id));if(view.page==="go")mountJourney(view.id);if(view.page==="paper")mountPaper()}
 function goHome(){location.hash="#home"}
 function openUnit(id){location.hash="#u-"+id}
