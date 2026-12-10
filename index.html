@@ -328,8 +328,8 @@ function mergeState(r){if(!r||!r.units)return false;let ch=false;
   state.hist=state.hist||{};for(const k in (r.hist||{})){const x=state.hist[k],y=r.hist[k];if(!x||y.t>x.t){state.hist[k]=y;ch=true}}
   if(!Object.keys(state.units).length&&r.ver&&r.ver!==state.ver){state.ver=r.ver;ch=true}
   return ch}
-/* 每次連線最多等 40 秒，逾時就放棄、下次再試（避免卡住整個上傳佇列） */
-async function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||40000);try{return await fetch(url,{...opt,signal:c.signal})}finally{clearTimeout(t)}}
+/* 每次連線最多等 60 秒，逾時就放棄、下次再試（避免卡住整個上傳佇列） */
+async function fetchT(url,opt,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||60000);try{return await fetch(url,{...opt,signal:c.signal})}finally{clearTimeout(t)}}
 function getUrl(params){const u=new URL(CFG.sheetUrl);Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));return u.toString()}
 async function sheetGet(params){const r=await fetchT(getUrl(params),{method:"GET",redirect:"follow"});const d=await r.json();if(!d.ok)throw new Error(d.error||"後端錯誤");return d}
 async function viaGet(rec){const url=getUrl({action:"submit",data:JSON.stringify(rec)});if(url.length>7500)return false;
@@ -337,9 +337,8 @@ async function viaGet(rec){const url=getUrl({action:"submit",data:JSON.stringify
 /* Apps Script 先寫入資料、再回一個轉址；不跟著轉址，收到轉址就代表已經寫入（有些瀏覽器跟著轉址會卡住） */
 async function viaPost(rec){try{const r=await fetchT(CFG.sheetUrl,{method:"POST",redirect:"manual",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)});
   if(r.type==="opaqueredirect"||r.status===302)return true;const d=await r.json();return !!(d.ok&&d.saved)}catch(e){return false}}
-/* 小筆資料（登入、交卷）用 GET 送，最快；大筆的完整紀錄用 POST */
-async function sheetPost(rec){if(rec.action!=="state"){if(await viaGet(rec))return true;return viaPost(rec)}
-  if(await viaPost(rec))return true;return viaGet(rec)}
+/* 先用 POST 送（不跟轉址，最穩）；失敗再用 GET 備援 */
+async function sheetPost(rec){if(await viaPost(rec))return true;return viaGet(rec)}
 let flushing=false;
 async function flushOutbox(){if(!hasSheet()||flushing)return;flushing=true;let fail=0;
   try{for(const rec of outbox.get()){const ok=await sheetPost(rec);
